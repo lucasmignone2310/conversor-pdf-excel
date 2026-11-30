@@ -66,7 +66,7 @@ conversor-pdf-excel/
 
 1. Clonar el repositorio:
    ```bash
-   git clone [https://github.com/TU_USUARIO/conversor-pdf-excel.git](https://github.com/TU_USUARIO/conversor-pdf-excel.git)
+   git clone [https://github.com/lucasmignone2310/conversor-pdf-excel.git](https://github.com/lucasmignone2310/conversor-pdf-excel)
    cd conversor-pdf-excel
    ```
 2. Instalar [Tesseract-OCR](https://github.com/UB-Mannheim/tesseract/wiki) en Windows (incluyendo el paquete de idioma español `spa`) en `C:\Program Files\Tesseract-OCR\`.
