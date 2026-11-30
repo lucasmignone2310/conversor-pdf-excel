@@ -1,48 +1,76 @@
-# Conversor Multiformato: PDF a Excel y Word (v3.0)
+# Conversor Multiformato: PDF a Excel y Word (v4.0)
 
-Herramienta de escritorio con interfaz gráfica en Python para extraer información de archivos PDF —tanto nativos como escaneados— y exportarla a planillas de Excel (`.xlsx`) o documentos de Word (`.docx`).
+Aplicación de escritorio con interfaz gráfica en Python diseñada con una **arquitectura modular (Pipeline)** para extraer tablas e información de archivos PDF —nativos o escaneados— y exportarlos a Excel (`.xlsx`) o Word (`.docx`).
 
-## Características
+Combina extracción inteligente mediante **Google Gemini API** con un motor **Offline (OCR)** de respaldo automático ante fallos de red o disponibilidad.
 
-- **Interfaz Gráfica (GUI):** Ventana intuitiva con botones dedicados para cada formato y un selector (*Checkbox*) para activar el modo OCR.
-- **Soporte para PDFs Escaneados (OCR):** Integra **Tesseract OCR** y **PyMuPDF** para renderizar documentos escaneados en alta resolución y transcribir su contenido automáticamente a Word o Excel.
-- **Flujo dinámico:** Utiliza el explorador nativo de Windows para elegir qué PDF abrir y dónde guardar el archivo resultante.
-- **Manejo de PDFs sin formato (Fallback):** Si el documento no posee tablas estructuradas (o proviene de OCR), el sistema realiza un volcado limpio de texto en la Columna A, listo para ordenar con "Texto en columnas" en Excel.
-- **Conversión a Word:** Reconstruye texto, tablas y diseño en PDFs nativos, o genera un documento limpio con el texto transcrito en modo OCR.
-- **Limpieza automática:** Elimina los archivos de imagen temporales generados durante el proceso de OCR al finalizar cada conversión.
-- **100% Portable:** Empaquetado en un único ejecutable `.exe` que incluye el motor de Tesseract embebido, listo para usar en Windows sin instalar Python ni dependencias externas.
+## Arquitectura y Flujo de Datos
 
-## ⚠️ Alcance y Limitaciones (Versión 3.0)
+El proyecto separa las responsabilidades en tres capas independientes (**Orquestador**, **Extractores** y **Exportadores**) conectadas mediante un `DataFrame` de Pandas como estructura estándar:
 
-- **Extracción de páginas:** La conversión a Excel (nativa y OCR) y la conversión a Word con OCR procesan actualmente la **primera página** del documento. La conversión nativa a Word procesa el documento completo.
-- **Tablas en Excel:** En modo nativo, extrae tablas estructuradas con bordes definidos; si no las detecta (o si se usa modo OCR), exporta los renglones limpios en la Columna A.
-- **Calidad del OCR:** La precisión en documentos escaneados depende de la nitidez de la imagen original (configurado por defecto para idioma español).
+```mermaid
+flowchart TD
+    A[📄 Archivo PDF] --> B[🖥️ Orquestador - main.py / Tkinter]
+    B --> C{Modo seleccionado}
+
+    C -->|IA - Recomendado| D[extractores/ia.py<br/>Gemini API + JSON]
+    C -->|Offline| E[extractores/offline.py<br/>img2table + Tesseract OCR]
+    C -->|Digital Rápido| F[pdfplumber]
+
+    D -.->|Error 503 / Sin conexión<br/>Fallback automático| E
+
+    D --> G[(Pandas DataFrame)]
+    E --> G
+    F --> G
+
+    G --> H[exportadores/excel.py]
+    H --> I[📊 Archivo .xlsx]
+```
+
+### Estructura del proyecto
+
+```text
+conversor-pdf-excel/
+├── main.py                 # Interfaz gráfica (Tkinter), orquestación y manejo de fallback
+├── config.py               # Configuración centralizada (modelo de Gemini y prompt genérico)
+├── extractores/
+│   ├── __init__.py
+│   ├── ia.py               # Extracción multipágina con Gemini API y limpieza remota (try/finally)
+│   └── offline.py          # Extracción de tablas escaneadas sin internet (img2table + Tesseract)
+└── exportadores/
+    ├── __init__.py
+    └── excel.py            # Exportación a .xlsx con validación de extensión
+```
+
+## Características principales
+
+- **Tres modos de extracción para Excel:**
+  - **Modo IA (Gemini):** Analiza PDFs escaneados o complejos de múltiples páginas sin depender de bordes de tabla, ignora membretes/encabezados repetidos y devuelve datos estructurados en JSON.
+  - **Modo Offline (OCR):** Detecta y extrae tablas de documentos escaneados de forma 100% local utilizando `img2table` y `Tesseract-OCR`.
+  - **Modo Digital Rápido:** Extrae tablas o texto de PDFs nativos mediante `pdfplumber`.
+- **Resiliencia (Fallback automático):** Si el Modo IA falla por falta de conexión o saturación temporal de la API (`503 UNAVAILABLE`), la aplicación ofrece continuar automáticamente con el Modo Offline.
+- **Limpieza garantizada:** Utiliza bloques `try / finally` para eliminar siempre el archivo PDF temporal de los servidores de Google al finalizar o ante un error.
+- **Conversión a Word:** Convierte PDFs nativos manteniendo diseño (`pdf2docx`) o escaneados mediante OCR (`PyMuPDF` + `pytesseract`).
 
 ## Tecnologías utilizadas
 
 - **Python 3.11**
-- **Tkinter:** Interfaz gráfica de usuario.
-- **pdfplumber:** Extracción de tablas y texto en PDFs nativos.
-- **pdf2docx:** Conversión estructural de PDF nativo a Word.
-- **PyMuPDF (`fitz`):** Renderizado de páginas PDF a imagen de alta resolución.
-- **pytesseract + Tesseract-OCR:** Reconocimiento óptico de caracteres (OCR).
-- **python-docx:** Generación de documentos Word a partir de texto OCR.
-- **pandas & openpyxl:** Transformación de datos y exportación a Excel.
-- **PyInstaller:** Empaquetado en ejecutable portable.
-
-## Uso para el usuario final
-
-1. Descargar `ConversorPDF_v3.exe` desde la sección **Releases** de este repositorio y ejecutarlo.
-2. *(Opcional)* Tildar la casilla **"Usar OCR para PDF escaneados"** si el archivo es una imagen o documento escaneado.
-3. Hacer clic en **"Convertir a Excel"** o **"Convertir a Word"**.
-4. Seleccionar el archivo PDF de origen y elegir dónde guardar el archivo resultante.
-5. Esperar el cartel de confirmación de éxito.
+- **Google GenAI SDK (`google-genai`):** Extracción multimodal de documentos con `gemini-3.5-flash-lite`.
+- **python-dotenv:** Gestión segura de variables de entorno (`.env`).
+- **img2table + Tesseract-OCR:** Detección y extracción offline de tablas en PDFs escaneados.
+- **pandas & openpyxl:** Normalización tabular y exportación a `.xlsx`.
+- **Tkinter:** Interfaz gráfica de escritorio.
+- **pdfplumber, pdf2docx, PyMuPDF (`fitz`) & python-docx:** Procesamiento de PDFs nativos y exportación a Word.
 
 ## Cómo preparar el entorno local (Desarrolladores)
 
-1. Clonar el repositorio.
-2. Instalar [Tesseract-OCR](https://github.com/UB-Mannheim/tesseract/wiki) en Windows (incluyendo el paquete de idioma español `spa`) en la ruta por defecto: `C:\Program Files\Tesseract-OCR\`.
-3. Crear y activar un entorno virtual:
+1. Clonar el repositorio:
+   ```bash
+   git clone [https://github.com/TU_USUARIO/conversor-pdf-excel.git](https://github.com/TU_USUARIO/conversor-pdf-excel.git)
+   cd conversor-pdf-excel
+   ```
+2. Instalar [Tesseract-OCR](https://github.com/UB-Mannheim/tesseract/wiki) en Windows (incluyendo el paquete de idioma español `spa`) en `C:\Program Files\Tesseract-OCR\`.
+3. Crear y activar el entorno virtual:
    ```bash
    python -m venv venv
    venv\Scripts\activate
@@ -51,11 +79,11 @@ Herramienta de escritorio con interfaz gráfica en Python para extraer informaci
    ```bash
    pip install -r requirements.txt
    ```
-5. Ejecutar el código fuente:
+5. Crear un archivo `.env` en la raíz del proyecto con tu clave de Google AI Studio:
+   ```env
+   GEMINI_API_KEY=tu_api_key_aqui
+   ```
+6. Ejecutar la aplicación:
    ```bash
    python main.py
-   ```
-6. Para compilar el ejecutable portable con Tesseract embebido:
-   ```bash
-   pyinstaller --noconsole --onefile --name="ConversorPDF_v3" --add-data "C:\Program Files\Tesseract-OCR;Tesseract-OCR" main.py
    ```
