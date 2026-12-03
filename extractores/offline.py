@@ -1,12 +1,16 @@
 import os
+import sys
 import pandas as pd
 from img2table.document import PDF
 from img2table.ocr import TesseractOCR
 
-TESSERACT_PATH = r"C:\Program Files\Tesseract-OCR"
+if getattr(sys, "frozen", False):
+    TESSERACT_PATH = os.path.join(sys._MEIPASS, "Tesseract-OCR")
+else:
+    TESSERACT_PATH = r"C:\Program Files\Tesseract-OCR"
+
 if TESSERACT_PATH not in os.environ["PATH"]:
     os.environ["PATH"] += f";{TESSERACT_PATH}"
-
 
 def extraer_offline(ruta_pdf: str, paginas: list[int] | None = None) -> pd.DataFrame:
     """Extrae tablas de un PDF escaneado usando Tesseract + img2table (sin internet)."""
